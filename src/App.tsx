@@ -3,8 +3,8 @@ import { ADVENTURE, foxLevel, solvedIslands } from './adventure'
 import { Finale } from './Finale'
 import { Fox } from './Fox'
 import { pick, starsFor } from './game/logic'
-import { STRINGS, type Lang } from './i18n'
-import { ISLANDS, isUnlocked, type Island, type Level } from './islands'
+import { STRINGS, type Lang, type Strings } from './i18n'
+import { ISLANDS, isUnlocked, nextIsland, tooYoung, type Island, type Level } from './islands'
 import { Play } from './Play'
 import { setSoundOn } from './sound'
 import { Story } from './Story'
@@ -14,16 +14,15 @@ import { loadProgress, saveProgress, type Progress } from './store'
 type Screen =
   | { name: 'map' }
   | { name: 'island'; island: Island }
-  | { name: 'story'; island: Island }
+  | { name: 'story'; island: Island; short: boolean }
   | { name: 'play'; island: Island; level: Level; run: number; review?: Level }
   | { name: 'result'; island: Island; level: Level; run: number; firstTry: number; stars: number; growth: Growth | null }
 
 /** What a level finished for the first time brings: the fox's new level, a clue, maybe the island's mystery solved. */
 interface Growth { level: number; clue: number; solved: boolean }
 
-// Dev builds open every island (`?locked` restores the unlock rule); `?all` does the same in production demos.
-const params = new URLSearchParams(location.search)
-const UNLOCK_ALL = import.meta.env.DEV ? !params.has('locked') : params.has('all')
+// Every island is open for now; `?locked` restores the unlock and age rules.
+const UNLOCK_ALL = !new URLSearchParams(location.search).has('locked')
 
 const starText = (n: number) => '⭐'.repeat(n) + '☆'.repeat(3 - n)
 
@@ -32,7 +31,8 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'map' })
   const t = STRINGS[progress.lang]
   const a = ADVENTURE[progress.lang]
-  const [bubble, setBubble] = useState(t.hiMap)
+  const hello = (lang = progress.lang, age = progress.age) => (age ? STRINGS[lang].hiMap : STRINGS[lang].askAge)
+  const [bubble, setBubble] = useState(hello)
 
   useEffect(() => saveProgress(progress), [progress])
   useEffect(() => setSoundOn(progress.sfx), [progress.sfx])
@@ -43,14 +43,15 @@ export default function App() {
   }, [progress.voice, progress.lang])
   const prompt = useCallback((text: string) => { setBubble(text); say(text) }, [say])
 
-  const goMap = () => { hush(); setBubble(t.hiMap); setScreen({ name: 'map' }) }
+  const goMap = () => { hush(); setBubble(hello()); setScreen({ name: 'map' }) }
   // Each island opens with its mystery; every level finished finds a clue.
   const islandIntro = (island: Island, lang = progress.lang) => ADVENTURE[lang].islandHi(ADVENTURE[lang].mystery[island.id].title)
   const goIsland = (island: Island) => { hush(); prompt(islandIntro(island)); setScreen({ name: 'island', island }) }
-  // A first visit (no stars yet) opens with the island's everyday story.
-  const showStory = (island: Island) => { hush(); setScreen({ name: 'story', island }) }
+  // A first visit (no stars yet) opens with the island's everyday story, then goes straight to its first level;
+  // 📖 on the island tells the whole story, from long ago.
+  const showStory = (island: Island, short = false) => { hush(); setScreen({ name: 'story', island, short }) }
   const enterIsland = (island: Island) =>
-    island.levels.some(l => progress.stars[l.id]) ? goIsland(island) : showStory(island)
+    island.levels.some(l => progress.stars[l.id]) ? goIsland(island) : showStory(island, true)
   const runs = useRef(0)
   const start = (island: Island, level: Level) => setScreen({ name: 'play', island, level, run: ++runs.current, review: reviewFor(island) })
   // Review comes from levels already earned on other islands.
@@ -83,7 +84,7 @@ export default function App() {
 
   const toggleLang = () => {
     const lang = progress.lang === 'zh' ? 'en' : 'zh'
-    if (screen.name === 'map') setBubble(STRINGS[lang].hiMap)
+    if (screen.name === 'map') setBubble(hello(lang))
     if (screen.name === 'island') setBubble(islandIntro(screen.island, lang))
     setProgress({ ...progress, lang })
   }
@@ -109,20 +110,34 @@ export default function App() {
           <div className="bubble">{bubble}</div>
         </div>
 
-        {screen.name === 'map' && (
+        {screen.name === 'map' && !progress.age && (
+          <AgePicker t={t} onPick={age => { setProgress({ ...progress, age }); prompt(t.hiMap) }} />
+        )}
+
+        {screen.name === 'map' && progress.age && (
           <section className="cards">
-            <p className="rank">🦊 {a.ranks[solvedIslands(progress.stars).length]} · Lv.{foxLevel(progress.stars)}</p>
+            <p className="rank">
+              🦊 {a.ranks[solvedIslands(progress.stars).length]} · Lv.{foxLevel(progress.stars)}
+              <button className="btn age" onClick={() => { setProgress({ ...progress, age: undefined }); prompt(t.askAge) }}>🎂 {t.years(progress.age)}</button>
+            </p>
             {ISLANDS.map(island => {
-              const open = UNLOCK_ALL || isUnlocked(island, progress.stars)
+              const young = !UNLOCK_ALL && tooYoung(island, progress.age!)
+              const open = UNLOCK_ALL || (isUnlocked(island, progress.stars) && !young)
+              const next = island === nextIsland(progress.stars, progress.age!, UNLOCK_ALL)
               const earned = island.levels.reduce((sum, l) => sum + (progress.stars[l.id] ?? 0), 0)
               return (
                 <button
                   key={island.id}
-                  className={`card${open ? '' : ' locked'}`}
-                  onClick={() => (open ? enterIsland(island) : prompt(t.locked(t.islands[island.requires!].name)))}
+                  className={`card${open ? '' : ' locked'}${next ? ' next' : ''}`}
+                  onClick={() => (open ? enterIsland(island) : prompt(young ? t.tooYoung(island.age) : t.locked(t.islands[island.requires!].name)))}
                 >
-                  <span className="ico">{open ? island.icon : '🔒'}</span>
-                  <span><div className="name">{t.islands[island.id].name}</div><div className="desc">{t.islands[island.id].desc}</div></span>
+                  <span className="ico">{open ? island.icon : young ? '🎂' : '🔒'}</span>
+                  <span>
+                    <div className="name">{t.islands[island.id].name}</div>
+                    <div className="desc">{t.islands[island.id].desc}</div>
+                    {young && <div className="why">🎂 {t.forAge(island.age)}</div>}
+                  </span>
+                  {next && <span className="next-tag">👉 {t.nextStop}</span>}
                   <span className="stars">⭐ {earned}/{island.levels.length * 3}</span>
                 </button>
               )
@@ -153,7 +168,16 @@ export default function App() {
         )}
 
         {screen.name === 'story' && (
-          <Story key={screen.island.id} island={screen.island} lang={progress.lang} t={t} prompt={prompt} onDone={() => goIsland(screen.island)} />
+          <Story
+            key={screen.island.id}
+            island={screen.island}
+            short={screen.short}
+            lang={progress.lang}
+            t={t}
+            prompt={prompt}
+            onDone={() => (screen.short ? start(screen.island, screen.island.levels[0]) : goIsland(screen.island))}
+            onSkip={() => goIsland(screen.island)}
+          />
         )}
 
         {screen.name === 'play' && (
@@ -194,6 +218,20 @@ export default function App() {
         )}
       </main>
     </>
+  )
+}
+
+const AGES = [5, 6, 7, 8, 9, 10]
+
+/** First launch: a parent picks the child's age, which sets the route through the islands. */
+function AgePicker({ t, onPick }: { t: Strings; onPick: (age: number) => void }) {
+  return (
+    <section className="stage center ages">
+      <p>🎂 {t.askAge}</p>
+      <div className="choices">
+        {AGES.map(n => <button key={n} className="btn primary" onClick={() => onPick(n)}>{t.years(n)}</button>)}
+      </div>
+    </section>
   )
 }
 

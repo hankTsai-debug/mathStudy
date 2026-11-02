@@ -8,17 +8,20 @@ import { parseItem, picRows, STORY_PICS } from './stories'
 /**
  * An island's story, a picture per narrated scene: first how its idea was invented long ago,
  * then the everyday problem it still solves. One scene per story has the child tap to count.
+ * The short telling, on a first visit, keeps only the everyday problem so play starts sooner.
  */
-export function Story({ island, lang, t, prompt, onDone }: {
+export function Story({ island, short, lang, t, prompt, onDone, onSkip }: {
   island: Island
+  short: boolean
   lang: Lang
   t: Strings
   prompt: (text: string) => void
   onDone: () => void
+  onSkip: () => void
 }) {
   const a = ADVENTURE[lang]
-  const origin = a.origin[island.id]
-  const pics = [...ORIGIN_PICS[island.id], ...STORY_PICS[island.id]]
+  const origin = short ? [] : a.origin[island.id]
+  const pics = [...ORIGIN_PICS[island.id].slice(0, origin.length), ...STORY_PICS[island.id]]
   const lines = [...origin, ...t.islands[island.id].scenes]
   const [i, setI] = useState(0)
   const line = lines[i]
@@ -35,7 +38,7 @@ export function Story({ island, lang, t, prompt, onDone }: {
     <section>
       <div className="topbar">
         <h2>{island.icon} {t.islands[island.id].name}</h2>
-        <button className="btn" onClick={onDone} aria-label={t.skip}>{t.skip} ⏭</button>
+        <button className="btn" onClick={onSkip} aria-label={t.skip}>{t.skip} ⏭</button>
       </div>
       <Scene key={i} pic={pics[i]} old={old} longAgo={a.longAgo} onCounted={setCounted} />
       <div className="progress steps">

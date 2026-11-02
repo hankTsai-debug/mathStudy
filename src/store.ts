@@ -5,6 +5,8 @@ export interface Progress {
   voice: boolean
   /** Sound effects (counting notes, chimes); on even when the voice is off, for wordless play. */
   sfx: boolean
+  /** The child's age, picked by a parent on first launch; islands for older children wait. */
+  age?: number
   /** Best stars per level id. */
   stars: Record<string, number>
 }

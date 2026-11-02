@@ -18,7 +18,7 @@ export function spokenLines(lang: Lang): string[] {
   const a = ADVENTURE[lang]
   // Only what the fox says aloud; names, descriptions and button labels are shown, not spoken.
   const lines = leaves([
-    t.hiMap, t.teach, t.guide, t.guideRight, t.countTap, t.howMany, t.countHint, t.look, t.howManyDots, t.frameHint,
+    t.hiMap, t.askAge, t.teach, t.guide, t.guideRight, t.countTap, t.howMany, t.countHint, t.look, t.howManyDots, t.frameHint,
     t.makeTenHint, t.teen, t.teenHint, t.praise, Object.values(t.islands).map(i => i.scenes),
     a.ponderDunno, Object.values(a.ponder).map(p => p.q), a.origin,
     Object.values(a.mystery).map(m => [m.title, m.clues, m.solved, m.finale.q]), a.finaleTry,
@@ -30,6 +30,7 @@ export function spokenLines(lang: Lang): string[] {
     lines.push(a.islandHi(m.title), a.newPower(m.power), `${a.finaleTitle} ${m.finale.q}`, `${a.solvedTitle} ${m.solved} ${a.newPower(m.power)}`)
     m.clues.forEach((c, i) => lines.push(a.newClue(i + 1) + c))
     if (island.requires) lines.push(t.locked(t.islands[island.requires].name))
+    lines.push(t.tooYoung(island.age))
     for (const level of island.levels) {
       const { choices } = a.ponder[level.id]
       const answer = choices[PONDER_ANSWERS[level.id]]

@@ -21,10 +21,10 @@ const CHOICE_TEXT: Record<string, string> = {
   circle: '圓形', triangle: '三角形', square: '正方形', rectangle: '長方形', pentagon: '五邊形', hexagon: '六邊形', yes: '會', no: '不會',
 }
 
-async function seed(page: Page, stars: Record<string, number> = {}) {
+async function seed(page: Page, stars: Record<string, number> = {}, age: number | null = 10) {
   await page.addInitScript(([key, value]) => {
     if (!sessionStorage.getItem('seeded')) { localStorage.setItem(key, value); sessionStorage.setItem('seeded', '1') }
-  }, [KEY, JSON.stringify({ lang: 'zh', voice: false, stars })])
+  }, [KEY, JSON.stringify({ lang: 'zh', voice: false, stars, ...(age ? { age } : {}) })])
 }
 
 const bubble = (page: Page) => page.locator('.bubble').innerText()
@@ -210,7 +210,7 @@ test('islands unlock along the map', async ({ page }) => {
 
   // One star each is not enough; two on all of 數數森林 open its three children: 十的海灣, 形狀工坊, 挑戰島.
   const setStars = (n: number) => page.evaluate(([key, n]) => localStorage.setItem(key as string, JSON.stringify({
-    lang: 'zh', voice: false, stars: { 'forest-count': n, 'forest-line': 3, 'forest-flash': 2 },
+    lang: 'zh', voice: false, age: 10, stars: { 'forest-count': n, 'forest-line': 3, 'forest-flash': 2 },
   })), [KEY, n])
   await setStars(1)
   await page.reload()
@@ -220,14 +220,11 @@ test('islands unlock along the map', async ({ page }) => {
   expect(await locked()).toEqual(['位值山谷', '乘法農場', '時間錢幣市集', '分數廚房', '大數港口'])
 })
 
-test('a first visit tells the island\'s story from long ago to today, and it can be replayed', async ({ page }) => {
+test('a first visit tells today\'s story and goes straight to the first level; 📖 tells it from long ago', async ({ page }) => {
   await seed(page)
   await page.goto('/')
   await card(page, '數數森林').click()
-  // First how counting was invented, then today's everyday problem.
-  await expect(page.locator('.bubble')).toContainText('還沒有數字')
-  await expect(page.locator('.tag-old')).toHaveText('📜 從前從前')
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '下一步' }).click()
+  // Only the everyday problem on the way in.
   await expect(page.locator('.bubble')).toHaveText('今天是你的生日派對，來了 5 個好朋友！')
   await expect(page.locator('.tag-old')).toHaveCount(0)
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '下一步' }).click()
@@ -237,9 +234,31 @@ test('a first visit tells the island\'s story from long ago to today, and it can
   await expect(page.locator('.story-tap .tag-n')).toHaveText(['1', '2', '3', '4', '5'])
   await page.getByRole('button', { name: '下一步' }).click()
   await page.getByRole('button', { name: /出發/ }).click()
-  await expect(card(page, '生活故事')).toBeVisible()
+  // No stop at the island page: the first level's "think first" question.
+  await expect(page.locator('.ponder-choice').first()).toBeVisible()
+  await page.getByRole('button', { name: 'back' }).click()
+  // The whole story starts with how counting was invented.
   await card(page, '生活故事').click()
-  await expect(page.locator('.stage.story')).toBeVisible()
+  await expect(page.locator('.bubble')).toContainText('還沒有數字')
+  await expect(page.locator('.tag-old')).toHaveText('📜 從前從前')
+})
+
+test('a parent picks the age first, and islands for older children wait', async ({ page }) => {
+  await seed(page, { 'forest-count': 2, 'forest-line': 2, 'forest-flash': 2 }, null)
+  await page.goto('/?locked')
+  await expect(page.locator('.bubble')).toHaveText('小朋友幾歲了？請爸爸媽媽幫忙選一下。')
+  await expect(page.locator('.card')).toHaveCount(0)
+  await page.getByRole('button', { name: '5 歲' }).click()
+  // 數數森林 is done, so the route goes on to 十的海灣; 挑戰島 is open by stars but waits for age 8.
+  await expect(page.locator('.card.next .name')).toHaveText('十的海灣')
+  await card(page, '挑戰島').click()
+  await expect(page.locator('.bubble')).toHaveText('這座島適合 8 歲以上的小朋友，長大一點再來挑戰！')
+  await expect(card(page, '挑戰島')).toContainText('8 歲以上')
+  await expect(page.locator('h2')).toHaveCount(0)
+  // Changing the age opens it.
+  await page.locator('.rank .age').click()
+  await page.getByRole('button', { name: '8 歲' }).click()
+  await expect(card(page, '挑戰島')).not.toHaveClass(/locked/)
 })
 
 test('a round from an earlier island comes back for review, without moving the level on', async ({ page }) => {

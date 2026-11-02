@@ -16,6 +16,11 @@ const zh = {
   langBtn: 'EN',
   hiMap: '嗨！我是小狐狸。今天想去哪座島？',
   locked: (island: string) => `在「${island}」的每一關都拿到 ⭐⭐ 兩顆星，就能解鎖喔！`,
+  askAge: '小朋友幾歲了？請爸爸媽媽幫忙選一下。',
+  years: (n: number) => `${n} 歲`,
+  forAge: (n: number) => `${n} 歲以上`,
+  tooYoung: (n: number) => `這座島適合 ${n} 歲以上的小朋友，長大一點再來挑戰！`,
+  nextStop: '下一站',
   islands: {
     forest: { name: '數數森林', desc: '1–10 的數數、數線、十格框', scenes: ['今天是你的生日派對，來了 5 個好朋友！', '媽媽問：「杯子蛋糕要拿幾個，才夠每人一個？」', '一個朋友配一個蛋糕，一邊指一邊數：1、2、3、4、5。數清楚，就不會有人沒得吃！', '玩大富翁擲骰子，一眼就看出幾點，不用一顆一顆數，遊戲更快更好玩。'] },
     bay: { name: '十的海灣', desc: '湊十、11–19、20 以內加減', scenes: ['冰箱裡的雞蛋盒，兩排剛好放 10 顆。', '現在盒子裡有 7 顆，媽媽問：「再買幾顆就裝滿了？」', '看空格就知道：還有 3 個空位，所以再買 3 顆！湊成 10，算數就變簡單。', '搭電梯按 12 樓：12 就是一個 10，再加 2。'] },
@@ -574,6 +579,11 @@ const en: Strings = {
   langBtn: '中文',
   hiMap: "Hi! I'm Little Fox. Which island shall we visit today?",
   locked: (island: string) => `Earn ⭐⭐ two stars in every game on ${island} to unlock this island!`,
+  askAge: 'How old are you? Grown-ups, please help pick.',
+  years: (n: number) => `${n}`,
+  forAge: (n: number) => `Ages ${n}+`,
+  tooYoung: (n: number) => `This island is for children ${n} and up. Come back when you're a bit bigger!`,
+  nextStop: 'Next stop',
   islands: {
     forest: { name: 'Counting Forest', desc: 'Counting to 10, number lines, ten-frames', scenes: ["It's your birthday party, and 5 good friends have come!", 'Mum asks: "How many cupcakes do we need so everyone gets one?"', 'One cupcake for each friend. Point and count: 1, 2, 3, 4, 5. Count carefully and nobody misses out!', 'Roll the dice in a board game and see the dots at a glance. No counting one by one, so the game is faster and more fun.'] },
     bay: { name: 'Ten Bay', desc: 'Make ten, 11–19, adding and subtracting to 20', scenes: ['The egg box in the fridge holds exactly 10 eggs in two rows.', 'There are 7 eggs left. Mum asks: "How many more to fill it up?"', 'Look at the gaps: 3 empty spots, so buy 3 more! Making 10 makes sums easy.', 'Press 12 in the lift: 12 is one ten and 2 more.'] },
