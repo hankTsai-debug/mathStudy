@@ -570,6 +570,7 @@ const zh = {
   again: '再玩一次',
   back: '回去',
   note: '開發版 · 進度只存在這台裝置',
+  playground: '🏠 更多遊戲：孩子遊樂場',
 }
 
 export type Strings = typeof zh
@@ -1114,6 +1115,7 @@ const en: Strings = {
   again: 'Play again',
   back: 'Back',
   note: 'Dev build · progress is saved on this device only',
+  playground: '🏠 More games: Kids Playground',
 }
 
 export const STRINGS: Record<Lang, Strings> = { zh, en }

@@ -11,6 +11,9 @@ import { Story } from './Story'
 import { hush, say as speak } from './speech'
 import { loadProgress, saveProgress, type Progress } from './store'
 
+/** The Kids Playground front door, which lists Math Islands with the other children's apps. */
+const PLAYGROUND_URL = 'https://kidsplayground.tw'
+
 type Screen =
   | { name: 'map' }
   | { name: 'island'; island: Island }
@@ -145,6 +148,8 @@ export default function App() {
             <p className="note">{t.note}</p>
           </section>
         )}
+
+        {screen.name === 'map' && <p className="note"><a href={PLAYGROUND_URL}>{t.playground}</a></p>}
 
         {screen.name === 'island' && (
           <section className="cards">
