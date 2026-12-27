@@ -13,6 +13,8 @@ import { loadProgress, saveProgress, type Progress } from './store'
 
 /** The Kids Playground front door, which lists Math Islands with the other children's apps. */
 const PLAYGROUND_URL = 'https://kidsplayground.tw'
+const PRIVACY_URL = 'https://id.kidsplayground.tw/privacy'
+const FEEDBACK_URL = 'https://kidsplayground.tw/parents/#feedback'
 
 type Screen =
   | { name: 'map' }
@@ -149,7 +151,7 @@ export default function App() {
           </section>
         )}
 
-        {screen.name === 'map' && <p className="note"><a href={PLAYGROUND_URL}>{t.playground}</a></p>}
+        {screen.name === 'map' && <p className="note"><a href={PLAYGROUND_URL}>{t.playground}</a> · <a href={PRIVACY_URL}>{t.privacy}</a> · <a href={FEEDBACK_URL}>{t.feedback}</a></p>}
 
         {screen.name === 'island' && (
           <section className="cards">
