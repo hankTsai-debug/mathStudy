@@ -3,7 +3,8 @@
 # sign-in and the shared coins; see README.md, "Hosting". Built with base `/` (vite.config.ts).
 #
 # Secrets are set with `npx wrangler@4 pages secret put <NAME> --project-name math-islands`, never here:
-#   SESSION_KEY   signs the session cookie (any long random text). Without it, sign-in is off.
+#   SESSION_KEY   signs the session cookie: at least 32 random bytes (e.g. `openssl rand -base64 48`).
+#                 Without it, or with a shorter one, sign-in is off (src/server/session.ts, MIN_KEY_BYTES).
 name = "math-islands"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-10-01"
@@ -11,7 +12,7 @@ compatibility_date = "2026-10-01"
 # The shared Kids Playground rewards wallet (../rewards): one wallet per child, shared with Story Time,
 # Flash Cards and My Little Places, and cleaned up by accounts. The table exists already.
 # There is no [env.preview] section, so a preview deploy uses this production database too (rewards
-# README, "Rollout"): never deploy a preview with rewards older than v0.3.1.
+# README, "Rollout"): never deploy a preview with rewards older than v0.3.2.
 [[d1_databases]]
 binding = "REWARDS_DB"
 database_name = "kids-playground-rewards"

@@ -18,7 +18,7 @@
     "gen:voice": "node scripts/gen-voice.mjs"
   },
   "dependencies": {
-    "@kidsplayground/rewards": "github:hankTsai-debug/KidsPlayground-rewards#v0.3.1",
+    "@kidsplayground/rewards": "github:hankTsai-debug/KidsPlayground-rewards#v0.3.2",
     "@kidsplayground/ui": "github:hankTsai-debug/KidsPlayground-ui#v0.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -36,6 +36,6 @@
     "vitest": "^4.1.12"
   },
   "kidsplayground": {
-    "rewardsMin": "0.3.1"
+    "rewardsMin": "0.3.2"
   }
 }

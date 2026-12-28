@@ -14,9 +14,10 @@
 import type { Wallet } from '@kidsplayground/rewards';
 import { getWallet, putWallet, WalletError, type D1 } from '@kidsplayground/rewards/server';
 import { verifyPass } from './verify-pass';
+import { APP_ID } from '../coins';
 
 export interface Env {
-  /** Signs the session cookie. Without it, sign-in is off. */
+  /** Signs the session cookie, at least 32 bytes (MIN_KEY_BYTES). Without it, or shorter, sign-in is off. */
   SESSION_KEY?: string;
   /** The shared rewards wallet (kids-playground-rewards). */
   REWARDS_DB?: D1;
@@ -54,6 +55,20 @@ export const LIST_SECONDS = 86400;
 const MAX_BODY = 450_000;
 const accountsOf = (env: Env) => env.ACCOUNTS_ORIGIN ?? 'https://id.kidsplayground.tw';
 
+/** A shorter SESSION_KEY would make weak cookie signatures (review N11). */
+export const MIN_KEY_BYTES = 32;
+
+/** The session key, or null when it is missing or too short. A short key is refused, with an error in the log. */
+function keyOf(env: Env): string | null {
+  const key = env.SESSION_KEY;
+  if (!key) return null;
+  if (new TextEncoder().encode(key).length < MIN_KEY_BYTES) {
+    console.error(`Math Islands: SESSION_KEY is shorter than ${MIN_KEY_BYTES} bytes, so sign-in is off. Set a longer one.`);
+    return null;
+  }
+  return key;
+}
+
 const cookie = (name: string, value: string, maxAge: number) => `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 
 function readCookie(request: Request, name: string): string | null {
@@ -69,7 +84,9 @@ const fromB64url = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(
 const randomText = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 
 async function hmac(env: Env, text: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SESSION_KEY!), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const secret = keyOf(env);
+  if (!secret) throw new HttpError(503, 'Sign-in is not set up yet.');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text))));
 }
 
@@ -83,7 +100,7 @@ function sameText(a: string, b: string): boolean {
 
 export async function readSession(request: Request, env: Env): Promise<Session | null> {
   const raw = readCookie(request, SESSION_COOKIE);
-  if (!raw || !env.SESSION_KEY) return null;
+  if (!raw || !keyOf(env)) return null;
   const [body, sig, extra] = raw.split('.');
   if (!body || !sig || extra !== undefined || !sameText(sig, await hmac(env, body))) return null;
   try {
@@ -107,7 +124,7 @@ const stale = (s: Session) => !(typeof s.listed === 'number' && Date.now() / 100
 /** Sends the parent to Kids Playground to sign in. A device already signed in, with a fresh child list,
  * goes straight to "Who is playing?", unless `?refresh=1` asks for a new list. */
 export async function startSignIn(request: Request, url: URL, env: Env): Promise<Response> {
-  if (!env.SESSION_KEY) throw new HttpError(503, 'Sign-in is not set up yet.');
+  if (!keyOf(env)) throw new HttpError(503, 'Sign-in is not set up yet.');
   const s = await readSession(request, env);
   if (s && !stale(s) && url.searchParams.get('refresh') !== '1') return new Response(null, { status: 302, headers: { Location: '/#/who', 'Cache-Control': 'no-store' } });
   const state = randomText();
@@ -155,7 +172,7 @@ export async function finishSignIn(request: Request, url: URL, env: Env): Promis
   headers.append('Set-Cookie', cookie(LOGIN_COOKIE, '', 0));
   const [state, verifier] = (readCookie(request, LOGIN_COOKIE) ?? '').split('.');
   const code = url.searchParams.get('code');
-  if (!env.SESSION_KEY || !state || !verifier || !code || !sameText(url.searchParams.get('state') ?? '', state)) return new Response(null, { status: 302, headers });
+  if (!keyOf(env) || !state || !verifier || !code || !sameText(url.searchParams.get('state') ?? '', state)) return new Response(null, { status: 302, headers });
   const res = await fetch(`${accountsOf(env)}/token`, {
     method: 'POST',
     body: new URLSearchParams({ code, client_id: CLIENT_ID, redirect_uri: redirectUri(url), code_verifier: verifier }),
@@ -176,7 +193,7 @@ export async function finishSignIn(request: Request, url: URL, env: Env): Promis
 
 export async function me(request: Request, env: Env) {
   const s = await readSession(request, env);
-  return { signIn: Boolean(env.SESSION_KEY && env.REWARDS_DB), signedIn: Boolean(s), stale: s ? stale(s) : false, children: s?.children ?? [] };
+  return { signIn: Boolean(keyOf(env) && env.REWARDS_DB), signedIn: Boolean(s), stale: s ? stale(s) : false, children: s?.children ?? [] };
 }
 
 export function signOut(request: Request): Response {
@@ -215,5 +232,7 @@ export async function saveWallet(request: Request, env: Env, child: string): Pro
   } catch {
     throw new HttpError(400, 'Bad data.');
   }
-  return walletErrors(putWallet(db, household, child, body));
+  // `app`: new entries of other apps earn 0 coins through this server (rewards v0.3.2), so a changed device
+  // can't fill another app's daily cap here.
+  return walletErrors(putWallet(db, household, child, body, { app: APP_ID }));
 }

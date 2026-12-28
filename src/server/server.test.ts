@@ -2,9 +2,9 @@
 // (faked with SQLite). Same pattern as Story Time's tests.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coins, emptyWallet, type Wallet } from '@kidsplayground/rewards';
-import type { D1 } from '@kidsplayground/rewards/server';
+import { putWallet, type D1 } from '@kidsplayground/rewards/server';
 import { onRequest } from '../../functions/api/[[path]]';
-import { LIST_SECONDS, resetKeysForTests, type Env } from './session';
+import { LIST_SECONDS, MIN_KEY_BYTES, resetKeysForTests, type Env } from './session';
 import { earnLevel } from '../coins';
 import { FakeD1 } from './fakeD1';
 
@@ -37,7 +37,7 @@ async function pass(household: string, children: unknown, claims: Record<string,
 beforeEach(() => {
   tokenCalls = [];
   resetKeysForTests();
-  env = { SESSION_KEY: 'test-session-key', REWARDS_DB: new FakeD1() as unknown as D1, ACCOUNTS_ORIGIN: ACCOUNTS };
+  env = { SESSION_KEY: 'test-session-key-that-is-32-bytes-long', REWARDS_DB: new FakeD1() as unknown as D1, ACCOUNTS_ORIGIN: ACCOUNTS };
   vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input.url;
     if (url === `${ACCOUNTS}/token`) {
@@ -95,6 +95,22 @@ describe('sign-in', () => {
     expect((await call('GET', 'auth/sign-in')).status).toBe(503);
   });
 
+  it('refuses a SESSION_KEY under 32 bytes: sign-in is off, and an old cookie no longer counts', async () => {
+    const cookie = await signIn('h1', KIDS);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      env.SESSION_KEY = 'x'.repeat(MIN_KEY_BYTES - 1);
+      expect(await (await call('GET', 'me', { cookie })).json()).toMatchObject({ signIn: false, signedIn: false });
+      expect((await call('GET', 'auth/sign-in')).status).toBe(503);
+      expect((await call('GET', 'wallet/ann', { cookie })).status).toBe(401);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('SESSION_KEY is shorter than 32 bytes'));
+      env.SESSION_KEY = 'x'.repeat(MIN_KEY_BYTES);
+      expect(await (await call('GET', 'me')).json()).toMatchObject({ signIn: true });
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('refuses a wrong state or a pass for another app', async () => {
     const start = await call('GET', 'auth/sign-in');
     const login = cookieOf(start, '__Host-mi_login');
@@ -140,14 +156,16 @@ describe('sign-in', () => {
 describe('the wallet', () => {
   it('keeps coins earned elsewhere at the same time (merge on save)', async () => {
     const cookie = await signIn('h1', KIDS);
-    // Flash Cards saved 30 coins (under its cap of 40)
+    const db = env.REWARDS_DB!;
+    // Flash Cards saved 30 coins (under its cap of 40) through its own server
     const earned: Wallet = { ledger: { fc1: { at: Date.now(), coins: 30, app: 'flash-cards' } }, room: {}, seeds: {} };
-    expect((await call('PUT', 'wallet/ann', { cookie, origin: ORIGIN, body: earned })).status).toBe(200);
+    await putWallet(db, 'h1', 'ann', earned, { app: 'flash-cards' });
     // this app read it and finishes a level with 3 stars ...
     const mine = (await (await call('GET', 'wallet/ann', { cookie })).json()) as Wallet;
+    expect(coins(mine)).toBe(30);
     expect(earnLevel(mine, 'count', 3).coins).toBe(6);
-    // ... while Story Time adds 7 more coins
-    await call('PUT', 'wallet/ann', { cookie, origin: ORIGIN, body: { ledger: { st1: { at: Date.now(), coins: 7, app: 'story-time' } }, room: {} } });
+    // ... while Story Time adds 7 more coins through its own server
+    await putWallet(db, 'h1', 'ann', { ledger: { st1: { at: Date.now(), coins: 7, app: 'story-time' } }, room: {} }, { app: 'story-time' });
     const saved = (await (await call('PUT', 'wallet/ann', { cookie, origin: ORIGIN, body: mine })).json()) as Wallet;
     expect(coins(saved)).toBe(30 + 6 + 7);
   });
@@ -163,6 +181,20 @@ describe('the wallet', () => {
     // the same task sent again (a second device) adds nothing
     const copy = { ledger: { 'other-id': { at: now, coins: 6, app: 'math-islands', task: 'math-islands:level:l0:x' } }, room: {} };
     expect(coins((await (await call('PUT', 'wallet/ann', { cookie, origin: ORIGIN, body: copy })).json()) as Wallet)).toBe(30);
+  });
+
+  it("gives 0 coins to a new entry of another app sent through this server (rewards v0.3.2)", async () => {
+    const cookie = await signIn('h1', KIDS);
+    const now = Date.now();
+    const w = emptyWallet();
+    w.ledger['t:flash-cards:round:r1'] = { at: now, coins: 10, app: 'flash-cards', task: 'flash-cards:round:r1' };
+    w.ledger['t:story-time:story:s1:x'] = { at: now, coins: 7, app: 'story-time', task: 'story-time:story:s1:x' };
+    w.ledger.plain = { at: now, coins: 5 };
+    earnLevel(w, 'count', 3, now);
+    const saved = (await (await call('PUT', 'wallet/ann', { cookie, origin: ORIGIN, body: w })).json()) as Wallet;
+    // only this app's own level counts
+    expect(coins(saved)).toBe(6);
+    expect(coins((await (await call('GET', 'wallet/ann', { cookie })).json()) as Wallet)).toBe(6);
   });
 
   it('only for a child of the signed-in family, and only from the app itself', async () => {

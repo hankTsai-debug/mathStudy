@@ -45,11 +45,11 @@ Math Islands is one of the Kids Playground apps (rules R1–R12 in `../CLAUDE.md
   family's children. After sign-in, "誰在玩？ Who is playing?" picks the child (one child is picked without asking).
 - **Coins** (R3, `src/coins.ts`): a finished level earns 3 + 1 per star, at most 30 a Taiwan day, only for a signed-in
   child. Task id `math-islands:level:<level id>:<YYYY-MM-DD>` (Taiwan day): a level counts once a day. The server
-  checks the id and the cap again (`@kidsplayground/rewards` v0.3.1). Signed out, the badge shows "登入才能保留金幣".
+  checks the id and the cap again (`@kidsplayground/rewards` v0.3.2; the server passes `app: math-islands`, so other apps' new entries earn 0 here). Signed out, the badge shows "登入才能保留金幣".
 - **Stars stay on the device** (`src/store.ts`), as before; only coins go to the shared wallet.
 
 `npm run check:rewards` (`kp-rewards-check`) fails if the installed rewards is older than `kidsplayground.rewardsMin`
-(0.3.1); `build` and `check` run it (rewards README, "Rollout": no build with older rewards may reach the shared database).
+(0.3.2); `build` and `check` run it (rewards README, "Rollout": no build with older rewards may reach the shared database).
 
 ## Hosting: from GitHub Pages to Cloudflare Pages
 
