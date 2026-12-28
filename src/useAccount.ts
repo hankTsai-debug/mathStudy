@@ -54,7 +54,9 @@ export function useAccount(back: SignInBack): Account {
   const [me, setMe] = useState<Me | null>(null)
   const [child, setChild] = useState<Child | null>(null)
   const [choosing, setChoosing] = useState(back === 'who')
-  const wallet = useRef<{ childId: string; w: Wallet } | null>(null)
+  // The child's wallet, as a promise from the start of the load: a level finished before the wallet has
+  // loaded waits for it and is then saved (review N9), instead of earning nothing.
+  const wallet = useRef<{ childId: string; w: Promise<Wallet> } | null>(null)
   const [held, setHeld] = useState<{ childId: string; balance: number } | null>(null)
   const show = (childId: string, w: Wallet) => setHeld({ childId, balance: coins(w) })
 
@@ -79,11 +81,9 @@ export function useAccount(back: SignInBack): Account {
   useEffect(() => {
     if (!child) return
     let live = true
-    void loadWallet(child.id).then(({ wallet: w }) => {
-      if (!live) return
-      wallet.current = { childId: child.id, w }
-      show(child.id, w)
-    })
+    const w = loadWallet(child.id).then(r => r.wallet)
+    wallet.current = { childId: child.id, w }
+    void w.then(loaded => { if (live) show(child.id, loaded) })
     return () => { live = false }
   }, [child])
 
@@ -97,11 +97,12 @@ export function useAccount(back: SignInBack): Account {
   const earn = useCallback(async (levelId: string, stars: number): Promise<CoinResult | null> => {
     const held = wallet.current
     if (!child || !held || held.childId !== child.id) return null
-    const earned = earnLevel(held.w, levelId, stars)
-    show(child.id, held.w)
+    const w = await held.w
+    const earned = earnLevel(w, levelId, stars)
+    show(child.id, w)
     if (!earned.counted) return { earned, synced: true }
-    const { ok } = await saveWallet(child.id, held.w)
-    show(child.id, held.w)
+    const { ok } = await saveWallet(child.id, w)
+    show(child.id, w)
     return { earned, synced: ok }
   }, [child])
 

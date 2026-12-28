@@ -19,13 +19,17 @@ async function seed(page: Page, stars: Record<string, number>, origin = APP) {
 
 interface Api { wallet: { ledger: Record<string, { at: number; coins: number; app?: string; task?: string }>; room: object; seeds: object }; puts: number }
 
-/** Mocks /api: `me` as given, and one wallet the PUTs replace (the real server merges and caps). */
-async function mockApi(page: Page, me: object, coins = 10): Promise<Api> {
+/**
+ * Mocks /api: `me` as given, and one wallet the PUTs replace (the real server merges and caps).
+ * `hold`: the wallet's first GET waits for this promise (a slow network).
+ */
+async function mockApi(page: Page, me: object, coins = 10, hold?: Promise<void>): Promise<Api> {
   const api: Api = { wallet: { ledger: { old: { at: 1, coins, app: 'flash-cards' } }, room: {}, seeds: {} }, puts: 0 }
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/me') return route.fulfill({ json: me })
     if (url.pathname.startsWith('/api/wallet/')) {
+      if (route.request().method() === 'GET' && hold) await hold
       if (route.request().method() === 'PUT') { api.wallet = route.request().postDataJSON(); api.puts++ }
       return route.fulfill({ json: api.wallet })
     }
@@ -180,6 +184,21 @@ test.describe('coins for a finished level', () => {
     await page.screenshot({ path: 'test-results/shots/result-signed-out-390.png' })
   })
 
+  test('a level finished before the wallet has loaded still earns, once the wallet is there (N9)', async ({ page }) => {
+    await seed(page, { 'bay-make10': 1 })
+    let release = () => {}
+    const hold = new Promise<void>(r => { release = r })
+    const api = await mockApi(page, { signIn: true, signedIn: true, stale: false, children: [KIDS[0]] }, 10, hold)
+    await page.goto('/')
+    await playMakeTen(page)
+    await expect(page.locator('.coins')).toHaveCount(0)
+    expect(api.puts).toBe(0)
+    release()
+    await expect(page.locator('.coins')).toHaveText('+6 🪙 金幣，可以到我的小天地用！')
+    await expect(page.locator('.kpui-coins')).toHaveText(/16/)
+    expect(api.puts).toBe(1)
+  })
+
   test('after sign-in, "Who is playing?" picks the child whose coins show', async ({ page }) => {
     await seed(page, { 'bay-make10': 1 })
     await mockApi(page, { signIn: true, signedIn: true, stale: false, children: KIDS })
@@ -191,6 +210,42 @@ test.describe('coins for a finished level', () => {
     await expect(page.locator('a.kpui-coins')).toHaveAttribute('href', /child=leo/)
     await expect(page.locator('.who-chip')).toContainText('小樂')
   })
+})
+
+test.describe('stars per child (Q-MI2)', () => {
+  test('each child keeps their own stars; a child new on the device starts with its stars from before', async ({ page }) => {
+    await seed(page, { 'bay-make10': 1 })
+    await mockApi(page, { signIn: true, signedIn: true, stale: false, children: KIDS })
+    await page.goto('/#/who')
+    await page.getByRole('button', { name: '小安' }).click()
+    await expect(card(page, '十的海灣')).toContainText('⭐ 1/9')
+    await playMakeTen(page)
+    await page.getByRole('button', { name: '回去', exact: true }).click()
+    await page.getByRole('button', { name: 'back' }).click()
+    await expect(card(page, '十的海灣')).toContainText('⭐ 3/9')
+    // 小樂 has not played here since the stars were shared: he starts with a copy of them, not 小安's new stars
+    await page.locator('.who-chip').click()
+    await page.getByRole('button', { name: '小樂' }).click()
+    await expect(card(page, '十的海灣')).toContainText('⭐ 1/9')
+    await expect(page.locator('a.kpui-coins')).toHaveAttribute('href', /child=leo/)
+    await page.screenshot({ path: 'test-results/shots/stars-per-child-390.png' })
+    await page.locator('.who-chip').click()
+    await page.getByRole('button', { name: '小安' }).click()
+    await expect(card(page, '十的海灣')).toContainText('⭐ 3/9')
+    // playing signed out uses the device's shared stars, which did not change
+    await page.locator('.who-chip').click()
+    await page.getByRole('button', { name: '直接玩（不拿金幣）' }).click()
+    await expect(card(page, '十的海灣')).toContainText('⭐ 1/9')
+    const store = await page.evaluate(key => ({ shared: JSON.parse(localStorage.getItem(key)!).stars, ann: JSON.parse(localStorage.getItem('math-study:stars:ann')!), leo: JSON.parse(localStorage.getItem('math-study:stars:leo')!) }), KEY)
+    expect(store).toEqual({ shared: { 'bay-make10': 1 }, ann: { 'bay-make10': 3 }, leo: { 'bay-make10': 1 } })
+  })
+})
+
+test('the map has no "dev build" note any more (N10)', async ({ page }) => {
+  await seed(page, {})
+  await page.goto('/')
+  await expect(card(page, '數數森林')).toBeVisible()
+  await expect(page.getByText('開發版')).toHaveCount(0)
 })
 
 test('with no server (vite dev, the old address), there is no badge and no sign-in', async ({ page }) => {

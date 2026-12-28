@@ -117,6 +117,8 @@ function sameOrigin(request: Request): void {
   if (request.headers.get('Origin') !== new URL(request.url).origin) throw new HttpError(403, 'This request was refused.');
 }
 
+// On the real site this is https://math.kidsplayground.tw/api/auth/signed-in (Q-MI1), the one redirect URI the
+// accounts client `math-islands` allows; the pages.dev address and previews can't sign in.
 const redirectUri = (url: URL) => `${url.origin}/api/auth/signed-in`;
 
 const stale = (s: Session) => !(typeof s.listed === 'number' && Date.now() / 1000 - s.listed < LIST_SECONDS);

@@ -8,7 +8,8 @@ import { LIST_SECONDS, MIN_KEY_BYTES, resetKeysForTests, type Env } from './sess
 import { earnLevel } from '../coins';
 import { FakeD1 } from './fakeD1';
 
-const ORIGIN = 'https://islands.test';
+// The real address (Q-MI1): the accounts client math-islands has this redirect URI.
+const ORIGIN = 'https://math.kidsplayground.tw';
 const ACCOUNTS = 'https://id.test';
 let key: CryptoKeyPair;
 let jwk: JsonWebKey & { kid: string };

@@ -569,7 +569,6 @@ const zh = {
   letsGo: '出發',
   again: '再玩一次',
   back: '回去',
-  note: '開發版 · 進度只存在這台裝置',
   // The optional Kids Playground sign-in and coins (src/Account.tsx)
   grownUps: '給大人',
   who: '誰在玩？',
@@ -1127,7 +1126,6 @@ const en: Strings = {
   letsGo: "Let's go",
   again: 'Play again',
   back: 'Back',
-  note: 'Dev build · progress is saved on this device only',
   grownUps: 'For grown-ups',
   who: 'Who is playing?',
   switchChild: 'Switch',

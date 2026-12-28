@@ -3,7 +3,7 @@ import { cleanHandover, handoverUrl, MAX_PAYLOAD, mergeHandover, readHandover, s
 import { ISLANDS } from './islands'
 import type { Progress } from './store'
 
-const NEW = 'https://math-islands.pages.dev/'
+const NEW = 'https://math.kidsplayground.tw/'
 const ALL = ISLANDS.flatMap(i => i.levels.map(l => l.id))
 const fresh = (): Progress => ({ lang: 'zh', voice: true, sfx: true, stars: {} })
 const hashOf = (url: string) => url.slice(url.indexOf('#'))

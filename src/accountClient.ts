@@ -1,12 +1,13 @@
 // The browser side of the optional sign-in: who is signed in, which child is playing on this device, and
 // that child's wallet (coins). Copied from My Little Places (../myLittlePlaces/src/client.ts); keep them in
-// step. Stars stay in src/store.ts, on the device.
+// step. Stars stay in src/store.ts, on the device, per child.
 //
 // The wallet is saved on the device first, then sent to /api/wallet/:child. The server merges it with
 // the shared copy (the other coin apps save there too) and sends the merged wallet back, which is
 // merged into the same wallet object here. A failed save is kept on the device and sent again later.
 
 import { cleanWallet, emptyWallet, mergeWallet, type Wallet } from '@kidsplayground/rewards';
+import { forgetStars } from './store';
 
 export interface Child {
   id: string;
@@ -66,8 +67,9 @@ export async function fetchMe(): Promise<Me> {
   }
 }
 
-/** Removes this device's copies of children who are no longer in the family (a parent deleted them). */
+/** Removes this device's copies (wallet, stars) of children who are no longer in the family (a parent deleted them). */
 function forgetOthers(children: Child[]): void {
+  forgetStars({ except: children.map((c) => c.id) });
   const s = storage();
   if (!s) return;
   const keep = new Set(children.map((c) => KEY.wallet(c.id)));
@@ -122,7 +124,11 @@ export interface Sync {
   ok: boolean;
 }
 
-/** The child's wallet: this device's copy now, and the server's merged in when it answers. */
+/**
+ * The child's wallet: this device's copy now, and the server's merged in when it answers. When the device
+ * holds entries the server does not have yet (a save that failed earlier), they are sent now (review N8),
+ * not only with the next level.
+ */
 export async function loadWallet(id: string): Promise<{ wallet: Wallet; sync: Sync }> {
   const wallet = stored(id);
   const res = await fetch(`/api/wallet/${encodeURIComponent(id)}`, { cache: 'no-store' }).catch(() => null);
@@ -130,7 +136,10 @@ export async function loadWallet(id: string): Promise<{ wallet: Wallet; sync: Sy
     if (res) refused(id, res.status);
     return { wallet, sync: { ok: false } };
   }
-  mergeInto(wallet, cleanWallet(await res.json().catch(() => ({}))));
+  const server = cleanWallet(await res.json().catch(() => ({})));
+  const unsent = Object.keys(wallet.ledger).some((k) => !(k in server.ledger));
+  mergeInto(wallet, server);
+  if (unsent) return { wallet, sync: await saveWallet(id, wallet) };
   write(KEY.wallet(id), JSON.stringify(wallet));
   return { wallet, sync: { ok: true } };
 }
@@ -149,12 +158,15 @@ export async function refreshWallet(id: string, w: Wallet): Promise<Sync> {
 
 /**
  * 401: the child list is stale (or the cookie ended), so get a new one. 403: the child is not in the family
- * any more, so drop this device's copy; otherwise the next save would bring the deleted wallet back.
+ * any more, so drop this device's copies (wallet, stars); otherwise the next save would bring the deleted
+ * wallet back. 410: accounts deleted the child (or the family): drop the copies and get a new list (review
+ * S2, as My Little Places does).
  */
 function refused(id: string, status: number): void {
-  if (status === 401) renewSignIn();
-  if (status === 403) {
+  if (status === 401 || status === 410) renewSignIn();
+  if (status === 403 || status === 410) {
     storage()?.removeItem(KEY.wallet(id));
+    forgetStars({ only: id });
   }
 }
 

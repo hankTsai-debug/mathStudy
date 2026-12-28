@@ -11,7 +11,7 @@ import { Play } from './Play'
 import { setSoundOn } from './sound'
 import { Story } from './Story'
 import { hush, say as speak } from './speech'
-import { loadProgress, saveProgress, type Progress } from './store'
+import { loadProgress, loadStars, saveProgress, type Progress } from './store'
 
 type Screen =
   | { name: 'map' }
@@ -48,7 +48,16 @@ export default function App({ moved = null, back = null }: { moved?: number | nu
   const items = useMemo(() => accountItems(account.me), [account.me])
   const ui = useKpUi({ coins, lang: progress.lang, items, playing: screen.name === 'play', leave: setLeaving })
 
-  useEffect(() => saveProgress(progress), [progress])
+  // Stars per child (Q-MI2): the signed-in child playing on this device, or null for the device's shared
+  // stars. `starsOf` says whose stars `progress.stars` holds, so a switch never saves one child's stars as another's.
+  const player = account.child?.id ?? null
+  const [starsOf, setStarsOf] = useState<string | null>(null)
+  if (player !== starsOf) {
+    // Adjusted during render (not in an effect), so no render shows one child's stars under another's name.
+    setStarsOf(player)
+    setProgress(p => ({ ...p, stars: loadStars(player) }))
+  }
+  useEffect(() => saveProgress(progress, starsOf), [progress, starsOf])
   useEffect(() => setSoundOn(progress.sfx), [progress.sfx])
   useEffect(() => { document.documentElement.lang = progress.lang === 'zh' ? 'zh-Hant' : 'en' }, [progress.lang])
 
@@ -164,7 +173,6 @@ export default function App({ moved = null, back = null }: { moved?: number | nu
                 </button>
               )
             })}
-            <p className="note">{t.note}</p>
           </section>
         )}
 

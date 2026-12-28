@@ -4,7 +4,7 @@
 # Until the repository variable MOVED_TO is set, this job does nothing, and GitHub Pages keeps serving the
 # app it last published. (It can no longer build the app: `npm ci` here cannot fetch the private
 # @kidsplayground packages.) Once the new site is live, set MOVED_TO to its address (Settings → Secrets and
-# variables → Actions → Variables, for example https://math-islands.pages.dev/ with the last /) and run
+# variables → Actions → Variables: https://math.kidsplayground.tw/ with the last /) and run
 # this workflow: the old address then shows only "Math Islands has moved 數學島搬家了"
 # (moved/index.html), which carries each device's saved stars to the new address (src/handover.ts).
 name: Pages

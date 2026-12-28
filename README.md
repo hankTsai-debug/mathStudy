@@ -46,7 +46,12 @@ Math Islands is one of the Kids Playground apps (rules R1–R12 in `../CLAUDE.md
 - **Coins** (R3, `src/coins.ts`): a finished level earns 3 + 1 per star, at most 30 a Taiwan day, only for a signed-in
   child. Task id `math-islands:level:<level id>:<YYYY-MM-DD>` (Taiwan day): a level counts once a day. The server
   checks the id and the cap again (`@kidsplayground/rewards` v0.3.2; the server passes `app: math-islands`, so other apps' new entries earn 0 here). Signed out, the badge shows "登入才能保留金幣".
-- **Stars stay on the device** (`src/store.ts`), as before; only coins go to the shared wallet.
+- **Stars stay on the device, per child** (Q-MI2, `src/store.ts`): a signed-in child's stars are kept under their
+  account child id (`math-study:stars:<child id>`); signed out, the device's shared stars (`math-study:v1`) are used.
+  The first time a child plays on a device, they start with a copy of the shared stars, so no one loses what they
+  earned before. The hand-over from the old address goes into the shared stars. Stars earn no coins; only coins go to
+  the shared wallet. When accounts deletes a child (410) or the child leaves the family list, the device drops that
+  child's wallet copy and stars.
 
 `npm run check:rewards` (`kp-rewards-check`) fails if the installed rewards is older than `kidsplayground.rewardsMin`
 (0.3.2); `build` and `check` run it (rewards README, "Rollout": no build with older rewards may reach the shared database).
@@ -54,7 +59,9 @@ Math Islands is one of the Kids Playground apps (rules R1–R12 in `../CLAUDE.md
 ## Hosting: from GitHub Pages to Cloudflare Pages
 
 The app needs a server for sign-in and coins, so it moves from GitHub Pages (https://hanktsai-debug.github.io/mathStudy/)
-to the Cloudflare Pages project `math-islands` (`wrangler.toml`, base `/`).
+to the Cloudflare Pages project `math-islands` (`wrangler.toml`, base `/`), at the custom domain
+**https://math.kidsplayground.tw** (Q-MI1; added to the project in the Cloudflare dashboard). Sign-in works only there:
+the accounts client `math-islands` allows one redirect URI, `https://math.kidsplayground.tw/api/auth/signed-in`.
 
 Progress is in `localStorage`, which the new address cannot read. So the old address shows one page, "數學島搬家了
 Math Islands has moved" (`moved/index.html`, `moved/main.ts`). It reads the saved progress on the old address and goes
@@ -62,8 +69,9 @@ to the new one with it in the URL fragment, `#import=<base64url JSON>` (`src/han
 most). The new site merges it once on start (`takeHandover`, every level keeps the higher star count) and removes the
 fragment from the address bar. The fragment never reaches a server.
 
-`.github/workflows/pages.yml` publishes that page once the repository variable `MOVED_TO` is set (for example
-`https://math-islands.pages.dev/`). Until then it does nothing, and GitHub Pages keeps the app it last published.
+`.github/workflows/pages.yml` publishes that page once the repository variable `MOVED_TO` is set to
+`https://math.kidsplayground.tw/` (also the default of `vite.moved.config.ts`). Until then it does nothing, and GitHub
+Pages keeps the app it last published. The page goes on by itself after 5 s; keep it for 12 months, then review.
 
 ```sh
 npm run deploy           # check:rewards, build, wrangler pages deploy (project math-islands)
