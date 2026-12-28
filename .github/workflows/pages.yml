@@ -1,4 +1,12 @@
-# Builds the app and publishes it to GitHub Pages on every push to main.
+# The old address, GitHub Pages (hanktsai-debug.github.io/mathStudy/), after the move to Cloudflare Pages
+# (wrangler.toml; README "Hosting").
+#
+# Until the repository variable MOVED_TO is set, this job does nothing, and GitHub Pages keeps serving the
+# app it last published. (It can no longer build the app: `npm ci` here cannot fetch the private
+# @kidsplayground packages.) Once the new site is live, set MOVED_TO to its address (Settings → Secrets and
+# variables → Actions → Variables, for example https://math-islands.pages.dev/ with the last /) and run
+# this workflow: the old address then shows only "Math Islands has moved 數學島搬家了"
+# (moved/index.html), which carries each device's saved stars to the new address (src/handover.ts).
 name: Pages
 
 on:
@@ -17,6 +25,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: vars.MOVED_TO != ''
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -26,11 +35,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx tsc -b && npx vite build --base=/mathStudy/
+      # Only Vite, in a folder of its own: the moved page needs no package (vite.moved.config.ts).
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --no-save --no-package-lock vite@8.3.5
+      - run: node "$RUNNER_TEMP/tools/node_modules/vite/bin/vite.js" build --config vite.moved.config.ts --base=/mathStudy/
+        env:
+          MOVED_TO: ${{ vars.MOVED_TO }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: dist-moved
       - id: deployment
         uses: actions/deploy-pages@v4

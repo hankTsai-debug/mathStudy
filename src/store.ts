@@ -1,3 +1,4 @@
+import { mergeHandover, readHandover, starsAdded } from './handover'
 import type { Lang } from './i18n'
 
 export interface Progress {
@@ -11,7 +12,8 @@ export interface Progress {
   stars: Record<string, number>
 }
 
-const KEY = 'math-study:v1'
+/** The localStorage key. The moved page on the old address (src/moved.ts) reads the same key. */
+export const KEY = 'math-study:v1'
 
 export function loadProgress(): Progress {
   const fallback: Progress = { lang: 'zh', voice: true, sfx: true, stars: {} }
@@ -30,4 +32,31 @@ export function saveProgress(p: Progress) {
   } catch {
     // Same as above.
   }
+}
+
+function hasSavedProgress(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Once, on start: progress handed over from the old address in `#import=...` (src/handover.ts) is merged
+ * into this device's progress and saved, and the fragment is removed from the address bar (also from the
+ * history entry, so Back does not bring it again). Returns the stars it added, or null without a handover.
+ */
+export function takeHandover(): number | null {
+  const incoming = readHandover(location.hash)
+  if (!location.hash.startsWith('#import=')) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  if (!incoming) {
+    console.warn('Math Islands: the progress in the link could not be read')
+    return null
+  }
+  const before = loadProgress()
+  const after = mergeHandover(before, incoming, !hasSavedProgress())
+  saveProgress(after)
+  return starsAdded(before, after)
 }

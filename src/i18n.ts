@@ -570,9 +570,20 @@ const zh = {
   again: '再玩一次',
   back: '回去',
   note: '開發版 · 進度只存在這台裝置',
-  playground: '🏠 更多遊戲：孩子遊樂場',
-  privacy: '隱私權通知',
-  feedback: '意見回饋',
+  // The optional Kids Playground sign-in and coins (src/Account.tsx)
+  grownUps: '給大人',
+  who: '誰在玩？',
+  switchChild: '換人',
+  playSignedOut: '直接玩（不拿金幣）',
+  signInFailed: '登入沒有成功，可以請大人再試一次。',
+  coinsEarned: (n: number) => `+${n} 🪙 金幣，可以到我的小天地用！`,
+  coinsCapped: '今天的金幣已經拿滿了，明天再來！',
+  coinsDuplicate: '這一關今天已經拿過金幣了，換一關試試看！',
+  coinsLater: '金幣先存在這台裝置，連上網路後會送出。',
+  leaveQ: '要離開這一關嗎？這一關的星星還沒拿到喔。',
+  stay: '留下來',
+  leave: '離開',
+  moved: (n: number) => (n > 0 ? `數學島搬家了，你的 ${n} 顆星星也一起搬過來了！` : '數學島搬家了，你的星星都在這裡！'),
 }
 
 export type Strings = typeof zh
@@ -1117,9 +1128,19 @@ const en: Strings = {
   again: 'Play again',
   back: 'Back',
   note: 'Dev build · progress is saved on this device only',
-  playground: '🏠 More games: Kids Playground',
-  privacy: 'Privacy',
-  feedback: 'Feedback',
+  grownUps: 'For grown-ups',
+  who: 'Who is playing?',
+  switchChild: 'Switch',
+  playSignedOut: 'Just play (no coins)',
+  signInFailed: "Sign-in didn't work. A grown-up can try again.",
+  coinsEarned: (n: number) => `+${n} 🪙 coins to use in My Little Places!`,
+  coinsCapped: "That's all the coins for today. Come back tomorrow!",
+  coinsDuplicate: 'This level already gave coins today. Try another one!',
+  coinsLater: 'The coins wait on this device until it is online.',
+  leaveQ: "Leave this level? Its stars aren't saved yet.",
+  stay: 'Stay',
+  leave: 'Leave',
+  moved: (n: number) => (n > 0 ? `Math Islands has moved, and your ${n} stars came along!` : 'Math Islands has moved. Your stars are all here!'),
 }
 
 export const STRINGS: Record<Lang, Strings> = { zh, en }

@@ -1,0 +1,11 @@
+/* The "Math Islands has moved" page on the old address (moved/index.html). */
+body { margin: 0; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background: #eaf6e4; color: #234; }
+.moved { max-width: 32rem; margin: 0 auto; padding: max(2rem, env(safe-area-inset-top)) 1.25rem 2rem; text-align: center; }
+.fox { font-size: 4rem; }
+h1 { font-size: 1.9rem; line-height: 1.3; }
+h1 span { font-size: 1.2rem; font-weight: 600; }
+.go { display: inline-block; margin: 1rem 0; padding: 1rem 1.5rem; border-radius: 999px; background: #ff9f43; color: #fff; font-size: 1.3rem; font-weight: 700; text-decoration: none; min-height: 48px; }
+.go span { display: block; font-size: 1rem; }
+.later, .grownups { color: #456; }
+.grownups { margin-top: 2rem; font-size: 0.9rem; }
+#address { font-weight: 600; word-break: break-all; }

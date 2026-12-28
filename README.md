@@ -32,15 +32,56 @@ Every island starts with a real problem its skills solve (the squirrels must cou
 
 Wrong choices are the mistakes children typically make (forgetting to carry, reading the end of a ruler that doesn't start at 0, counting tick marks instead of parts, adding instead of multiplying for equal fractions), so a miss tells you something.
 
+## Kids Playground: sign-in, coins and the shared corners
+
+Math Islands is one of the Kids Playground apps (rules R1–R12 in `../CLAUDE.md`).
+
+- **Corners** (`@kidsplayground/ui` v0.1.1, `src/useAccount.ts`): 🏠 Kids Playground at the top left, the 🪙 badge at the
+  top right, and "給大人 For grown-ups" at the foot of the map, behind the shared grown-up question, with the
+  account, privacy, terms and feedback links and "sign in" or "sign out". The header sits under the corners
+  (`kpui-pad-top`). During a level, 🪙 is not a link, and 🏠 or the sign-in hint ask "要離開這一關嗎？" first.
+- **Sign-in is optional** (R2). A grown-up signs in with Kids Playground (OAuth client `math-islands`); the server
+  (`functions/api/[[path]].ts`, `src/server/session.ts`, copied from My Little Places) keeps a signed cookie with the
+  family's children. After sign-in, "誰在玩？ Who is playing?" picks the child (one child is picked without asking).
+- **Coins** (R3, `src/coins.ts`): a finished level earns 3 + 1 per star, at most 30 a Taiwan day, only for a signed-in
+  child. Task id `math-islands:level:<level id>:<YYYY-MM-DD>` (Taiwan day): a level counts once a day. The server
+  checks the id and the cap again (`@kidsplayground/rewards` v0.3.1). Signed out, the badge shows "登入才能保留金幣".
+- **Stars stay on the device** (`src/store.ts`), as before; only coins go to the shared wallet.
+
+`npm run check:rewards` (`kp-rewards-check`) fails if the installed rewards is older than `kidsplayground.rewardsMin`
+(0.3.1); `build` and `check` run it (rewards README, "Rollout": no build with older rewards may reach the shared database).
+
+## Hosting: from GitHub Pages to Cloudflare Pages
+
+The app needs a server for sign-in and coins, so it moves from GitHub Pages (https://hanktsai-debug.github.io/mathStudy/)
+to the Cloudflare Pages project `math-islands` (`wrangler.toml`, base `/`).
+
+Progress is in `localStorage`, which the new address cannot read. So the old address shows one page, "數學島搬家了
+Math Islands has moved" (`moved/index.html`, `moved/main.ts`). It reads the saved progress on the old address and goes
+to the new one with it in the URL fragment, `#import=<base64url JSON>` (`src/handover.ts`, about 900 characters at
+most). The new site merges it once on start (`takeHandover`, every level keeps the higher star count) and removes the
+fragment from the address bar. The fragment never reaches a server.
+
+`.github/workflows/pages.yml` publishes that page once the repository variable `MOVED_TO` is set (for example
+`https://math-islands.pages.dev/`). Until then it does nothing, and GitHub Pages keeps the app it last published.
+
+```sh
+npm run deploy           # check:rewards, build, wrangler pages deploy (project math-islands)
+npm run pages:dev        # the built app with its server on http://localhost:8797 (local D1)
+MOVED_TO=http://localhost:5291/ npx vite --config vite.moved.config.ts --port 5292   # the moved page
+```
+
 ## Develop
 
 ```sh
 npm install
 npm run dev      # http://localhost:5173
 npm test         # unit tests: every generator's answers and choices
-npm run e2e      # plays all 27 levels in Chrome (uses your installed Chrome)
+npm run e2e      # plays all 27 levels in Chrome (uses your installed Chrome), and e2e/connect.spec.ts:
+                 # the move across two origins (5291 and 5292), the corners, sign-in and coins (/api mocked)
 npm run lint
 npm run build
+npm run check    # all of the above, plus check:rewards
 ```
 
 ## Layout
@@ -50,7 +91,10 @@ npm run build
 - `src/islands.ts`: islands, levels, unlock rule
 - `src/i18n.ts`: all zh-TW and English text, including prompts and hints
 - `src/speech.ts`: browser text-to-speech (to be replaced by recorded voice lines)
-- `src/store.ts`: progress in `localStorage`
+- `src/store.ts`: progress in `localStorage`; `src/handover.ts`: the move from the old address
+- `src/useAccount.ts`, `src/AccountViews.tsx`, `src/accountClient.ts`, `src/coins.ts`: sign-in, coins, the shared corners
+- `functions/api/[[path]].ts`, `src/server/`: the Cloudflare Pages server (sign-in, wallet)
+- `moved/`: the page the old address shows after the move
 - `e2e/`: Playwright play-through
 - `prototype/index.html`: the first single-file prototype, kept for reference
 

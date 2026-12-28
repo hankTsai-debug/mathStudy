@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { GrownUpsButton, LeaveDialog, WhoScreen } from './AccountViews'
+import { accountItems, coinState, useAccount, useKpUi, type CoinResult, type SignInBack } from './useAccount'
 import { ADVENTURE, foxLevel, solvedIslands } from './adventure'
 import { Finale } from './Finale'
 import { Fox } from './Fox'
@@ -11,17 +13,12 @@ import { Story } from './Story'
 import { hush, say as speak } from './speech'
 import { loadProgress, saveProgress, type Progress } from './store'
 
-/** The Kids Playground front door, which lists Math Islands with the other children's apps. */
-const PLAYGROUND_URL = 'https://kidsplayground.tw'
-const PRIVACY_URL = 'https://id.kidsplayground.tw/privacy'
-const FEEDBACK_URL = 'https://kidsplayground.tw/parents/#feedback'
-
 type Screen =
   | { name: 'map' }
   | { name: 'island'; island: Island }
   | { name: 'story'; island: Island; short: boolean }
   | { name: 'play'; island: Island; level: Level; run: number; review?: Level }
-  | { name: 'result'; island: Island; level: Level; run: number; firstTry: number; stars: number; growth: Growth | null }
+  | { name: 'result'; island: Island; level: Level; run: number; firstTry: number; stars: number; growth: Growth | null; coins?: CoinResult | null }
 
 /** What a level finished for the first time brings: the fox's new level, a clue, maybe the island's mystery solved. */
 interface Growth { level: number; clue: number; solved: boolean }
@@ -31,13 +28,25 @@ const UNLOCK_ALL = !new URLSearchParams(location.search).has('locked')
 
 const starText = (n: number) => '⭐'.repeat(n) + '☆'.repeat(3 - n)
 
-export default function App() {
+/**
+ * `moved`: stars handed over from the old address on this start (src/store.ts takeHandover), or null.
+ * `back`: where the Kids Playground sign-in came back to on this start (src/useAccount.ts takeAuthHash).
+ */
+export default function App({ moved = null, back = null }: { moved?: number | null; back?: SignInBack }) {
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [screen, setScreen] = useState<Screen>({ name: 'map' })
   const t = STRINGS[progress.lang]
   const a = ADVENTURE[progress.lang]
-  const hello = (lang = progress.lang, age = progress.age) => (age ? STRINGS[lang].hiMap : STRINGS[lang].askAge)
-  const [bubble, setBubble] = useState(hello)
+  const account = useAccount(back)
+  const hello = (lang = progress.lang, age = progress.age) =>
+    account.failed ? STRINGS[lang].signInFailed : moved !== null ? STRINGS[lang].moved(moved) : age ? STRINGS[lang].hiMap : STRINGS[lang].askAge
+  const [bubble, setBubble] = useState(() => hello())
+
+  // The shared corners. During a level, 🏠 and the sign-in hint ask before leaving it.
+  const [leaving, setLeaving] = useState<string | null>(null)
+  const coins = useMemo(() => coinState(account.me, account.child, account.balance), [account.me, account.child, account.balance])
+  const items = useMemo(() => accountItems(account.me), [account.me])
+  const ui = useKpUi({ coins, lang: progress.lang, items, playing: screen.name === 'play', leave: setLeaving })
 
   useEffect(() => saveProgress(progress), [progress])
   useEffect(() => setSoundOn(progress.sfx), [progress.sfx])
@@ -77,7 +86,10 @@ export default function App() {
       solved: solvedIslands(after).includes(island.id),
     }
     setProgress(p => ({ ...p, stars: { ...p.stars, [id]: Math.max(p.stars[id] ?? 0, stars) } }))
+    const run = screen.run
     setScreen({ ...screen, name: 'result', firstTry, stars, growth })
+    // Coins only for a signed-in child (R3); the result screen says what came.
+    void account.earn(id, stars).then(coins => setScreen(s => (s.name === 'result' && s.run === run ? { ...s, coins } : s)))
     const m = a.mystery[island.id]
     prompt([
       t.result(firstTry),
@@ -104,7 +116,7 @@ export default function App() {
 
   return (
     <>
-      <header>
+      <header className="kpui-pad-top">
         <h1>{t.appTitle}</h1>
         <button className="btn" onClick={toggleLang}>{t.langBtn}</button>
         <button className="btn" onClick={toggleSound} aria-label="voice" title={t.soundLabel[sound]}>{{ all: '🔊', sfx: '🎵', off: '🔇' }[sound]}</button>
@@ -115,14 +127,19 @@ export default function App() {
           <div className="bubble">{bubble}</div>
         </div>
 
-        {screen.name === 'map' && !progress.age && (
+        {account.choosing && account.me && <WhoScreen me={account.me} t={t} onPick={c => { account.choose(c); setBubble(hello()) }} />}
+
+        {!account.choosing && screen.name === 'map' && !progress.age && (
           <AgePicker t={t} onPick={age => { setProgress({ ...progress, age }); prompt(t.hiMap) }} />
         )}
 
-        {screen.name === 'map' && progress.age && (
+        {!account.choosing && screen.name === 'map' && progress.age && (
           <section className="cards">
             <p className="rank">
               🦊 {a.ranks[solvedIslands(progress.stars).length]} · Lv.{foxLevel(progress.stars)}
+              {account.me?.signedIn && account.me.children.length > 0 && (
+                <button className="btn age who-chip" onClick={account.startChoosing}>🧒 {account.child ? `${account.child.nickname} · ` : ''}{t.switchChild}</button>
+              )}
               <button className="btn age" onClick={() => { setProgress({ ...progress, age: undefined }); prompt(t.askAge) }}>🎂 {t.years(progress.age)}</button>
             </p>
             {ISLANDS.map(island => {
@@ -151,7 +168,7 @@ export default function App() {
           </section>
         )}
 
-        {screen.name === 'map' && <p className="note"><a href={PLAYGROUND_URL}>{t.playground}</a> · <a href={PRIVACY_URL}>{t.privacy}</a> · <a href={FEEDBACK_URL}>{t.feedback}</a></p>}
+        {screen.name === 'map' && !account.choosing && <p className="note grownups"><GrownUpsButton ui={ui} t={t} /></p>}
 
         {screen.name === 'island' && (
           <section className="cards">
@@ -206,6 +223,7 @@ export default function App() {
           <section className="stage center">
             <div className="big">{starText(screen.stars)}</div>
             <p>{t.result(screen.firstTry)}</p>
+            {screen.coins && <p className="coins">{coinLine(t, screen.coins)}</p>}
             <p className="why">🎯 {t.useIt} {t.levels[screen.level.id].why}</p>
             {screen.growth && (
               <div className="growth">
@@ -224,8 +242,15 @@ export default function App() {
           </section>
         )}
       </main>
+      {leaving && <LeaveDialog t={t} onStay={() => setLeaving(null)} onLeave={() => location.assign(leaving)} />}
     </>
   )
+}
+
+/** What the result screen says about coins. */
+function coinLine(t: Strings, r: CoinResult): string {
+  if (r.earned.coins > 0) return r.synced ? t.coinsEarned(r.earned.coins) : `${t.coinsEarned(r.earned.coins)} ${t.coinsLater}`
+  return r.earned.reason === 'duplicate' ? t.coinsDuplicate : t.coinsCapped
 }
 
 const AGES = [5, 6, 7, 8, 9, 10]

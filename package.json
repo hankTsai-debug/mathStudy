@@ -5,14 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run check:rewards && tsc -b && vite build",
+    "build:moved": "vite build --config vite.moved.config.ts",
+    "check:rewards": "kp-rewards-check",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run src",
     "e2e": "playwright test",
+    "check": "npm run check:rewards && tsc -b && npm run lint && npm test && npm run e2e",
+    "pages:dev": "npm run build && npx wrangler@4 pages dev dist --port 8797 --d1 REWARDS_DB",
+    "deploy": "npm run build && npx wrangler@4 pages deploy dist --project-name math-islands --branch main",
     "gen:voice": "node scripts/gen-voice.mjs"
   },
   "dependencies": {
+    "@kidsplayground/rewards": "github:hankTsai-debug/KidsPlayground-rewards#v0.3.1",
+    "@kidsplayground/ui": "github:hankTsai-debug/KidsPlayground-ui#v0.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -27,5 +34,8 @@
     "typescript": "~7.0.2",
     "vite": "^8.3.5",
     "vitest": "^4.1.12"
+  },
+  "kidsplayground": {
+    "rewardsMin": "0.3.1"
   }
 }
